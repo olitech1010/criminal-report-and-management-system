@@ -1,0 +1,54 @@
+{
+  "extends": ["recommended"],
+  "connector": {
+    "name": "local",
+    "options": {
+      "watch": false
+    }
+  },
+  "formatters": ["summary", "json"],
+  "parsers": ["javascript", "css", "html"],
+  "hints": {
+    "axe": "error",
+    "compat-api/css": "warning",
+    "compat-api/html": "warning",
+    "compat-api/javascript": "warning",
+    "content-type": "error",
+    "css-prefix-properties": "warning",
+    "css-syntax": "error",
+    "disown-opener": "warning",
+    "doctype": "error",
+    "encoding": "error",
+    "html-charset": "error",
+    "html-document-content": "error",
+    "html-document-structure": "error",
+    "http-cache": "warning",
+    "http-compression": "warning",
+    "http-protocol": "warning",
+    "manifest-exists": "warning",
+    "manifest-file-extension": "warning",
+    "manifest-is-valid": "error",
+    "meta-viewport": "error",
+    "no-broken-links": "error",
+    "no-html-only-headers": "warning",
+    "no-http-redirects": "warning",
+    "no-pwa-icons": "warning",
+    "no-protocol-relative-urls": "warning",
+    "no-vulnerable-javascript-libraries": "warning",
+    "performance-budget": ["warning", {
+      "image": "100kb",
+      "script": "50kb",
+      "stylesheet": "20kb"
+    }],
+    "resource-timing": "warning",
+    "security/content-security-policy": "warning",
+    "security/cross-origin-request": "warning",
+    "security/http-header": "warning",
+    "security/no-vulnerable-javascript-libraries": "warning",
+    "ssllabs": "warning",
+    "strict-transport-security": "warning",
+    "subresource-integrity": "warning",
+    "typescript-config": "warning",
+    "webpack-config": "warning"
+  }
+}
