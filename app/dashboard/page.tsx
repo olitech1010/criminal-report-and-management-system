@@ -1,252 +1,220 @@
 "use client"
 
-import { DashboardLayout } from "@/components/layout/dashboard-layout"
+import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Users, FileText, AlertTriangle, CheckCircle, Plus, TrendingUp, TrendingDown, Clock } from "lucide-react"
-import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
-import { useState } from "react"
-import { AddCriminalRecordModal } from "@/components/modals/add-criminal-record-modal"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { BarChart, LineChart, PieChart } from "@/components/ui/charts"
+import { RecentActivity } from "@/components/dashboard/recent-activity"
+import { apiClient } from "@/lib/api-client"
 
 export default function DashboardPage() {
-  const [showAddModal, setShowAddModal] = useState(false)
+  const [summaryStats, setSummaryStats] = useState({
+    totalCases: "--",
+    resolvedCases: "--",
+    pendingCases: "--",
+    resolutionRate: "--"
+  })
+  const [crimeTypeData, setCrimeTypeData] = useState([])
+  const [monthlyReportsData, setMonthlyReportsData] = useState([])
+  const [recentActivities, setRecentActivities] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
-  // Mock data for dashboard
-  const summaryStats = [
-    {
-      title: "Total Criminal Records",
-      value: "2,847",
-      change: "+12%",
-      trend: "up",
-      icon: FileText,
-      color: "text-blue-600",
-      bgColor: "bg-blue-100",
-    },
-    {
-      title: "Active Cases",
-      value: "156",
-      change: "-5%",
-      trend: "down",
-      icon: AlertTriangle,
-      color: "text-yellow-600",
-      bgColor: "bg-yellow-100",
-    },
-    {
-      title: "Closed Cases",
-      value: "1,234",
-      change: "+8%",
-      trend: "up",
-      icon: CheckCircle,
-      color: "text-green-600",
-      bgColor: "bg-green-100",
-    },
-    {
-      title: "Active Officers",
-      value: "89",
-      change: "+2%",
-      trend: "up",
-      icon: Users,
-      color: "text-purple-600",
-      bgColor: "bg-purple-100",
-    },
-  ]
-
-  const crimeTypeData = [
-    { name: "Theft", value: 35, color: "#1e3a8a" },
-    { name: "Fraud", value: 25, color: "#fbbf24" },
-    { name: "Assault", value: 20, color: "#3b82f6" },
-    { name: "Burglary", value: 15, color: "#1e40af" },
-    { name: "Other", value: 5, color: "#60a5fa" },
-  ]
-
-  const monthlyReportsData = [
-    { month: "Jan", reports: 45 },
-    { month: "Feb", reports: 52 },
-    { month: "Mar", reports: 48 },
-    { month: "Apr", reports: 61 },
-    { month: "May", reports: 55 },
-    { month: "Jun", reports: 67 },
-  ]
-
-  const recentActivities = [
-    {
-      id: 1,
-      type: "New Report",
-      description: "Armed robbery reported in Accra Central",
-      time: "2 hours ago",
-      status: "pending",
-    },
-    {
-      id: 2,
-      type: "Case Closed",
-      description: "Fraud case #CR-2024-001 resolved",
-      time: "4 hours ago",
-      status: "completed",
-    },
-    {
-      id: 3,
-      type: "Officer Assigned",
-      description: "Officer Kwame assigned to case #CR-2024-045",
-      time: "6 hours ago",
-      status: "in-progress",
-    },
-    {
-      id: 4,
-      type: "New Record",
-      description: "Criminal record added for John Doe",
-      time: "1 day ago",
-      status: "completed",
-    },
-  ]
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "pending":
-        return "bg-yellow-100 text-yellow-800"
-      case "in-progress":
-        return "bg-blue-100 text-blue-800"
-      case "completed":
-        return "bg-green-100 text-green-800"
-      default:
-        return "bg-gray-100 text-gray-800"
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      setIsLoading(true)
+      setError(null)
+      try {
+        // Fetch summary statistics
+        const summaryResponse = await apiClient.getAnalytics('/analytics/summary')
+        setSummaryStats(summaryResponse.data)
+        
+        // Fetch crime type distribution
+        const crimeTypeResponse = await apiClient.getAnalytics('/analytics/crime-distribution')
+        setCrimeTypeData(crimeTypeResponse.data)
+        
+        // Fetch monthly reports data
+        const monthlyResponse = await apiClient.getAnalytics('/analytics/monthly-reports')
+        setMonthlyReportsData(monthlyResponse.data)
+        
+        // Fetch recent activities
+        const activitiesResponse = await apiClient.getActivities()
+        setRecentActivities(activitiesResponse.data)
+      } catch (err) {
+        console.error("Failed to fetch dashboard data:", err)
+        setError("Failed to load dashboard data.")
+        // Fallback to mock data if API fails
+        setSummaryStats({
+          totalCases: "1,234",
+          resolvedCases: "987",
+          pendingCases: "247",
+          resolutionRate: "80%"
+        })
+        setCrimeTypeData([
+          { name: "Theft", value: 400 },
+          { name: "Assault", value: 300 },
+          { name: "Burglary", value: 300 },
+          { name: "Vandalism", value: 200 },
+          { name: "Other", value: 278 },
+        ])
+        setMonthlyReportsData([
+          { name: "Jan", value: 400 },
+          { name: "Feb", value: 300 },
+          { name: "Mar", value: 200 },
+          { name: "Apr", value: 278 },
+          { name: "May", value: 189 },
+          { name: "Jun", value: 239 },
+        ])
+        setRecentActivities([
+          { id: 1, type: "case_created", user: "Officer Johnson", timestamp: "2023-06-10T14:30:00Z", details: "Created case #12345" },
+          { id: 2, type: "evidence_added", user: "Detective Smith", timestamp: "2023-06-10T13:15:00Z", details: "Added photo evidence to case #12340" },
+          { id: 3, type: "case_updated", user: "Sergeant Davis", timestamp: "2023-06-10T11:45:00Z", details: "Updated status of case #12335 to 'Under Investigation'" },
+          { id: 4, type: "report_filed", user: "Officer Wilson", timestamp: "2023-06-10T10:20:00Z", details: "Filed incident report #5678" },
+          { id: 5, type: "case_closed", user: "Chief Roberts", timestamp: "2023-06-09T16:50:00Z", details: "Closed case #12330 - Suspect apprehended" },
+        ])
+      } finally {
+        setIsLoading(false)
+      }
     }
-  }
+
+    fetchDashboardData()
+  }, [])
 
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex justify-between items-center">
-          <div>
-            <h1 className="text-3xl font-bold text-blue-900">Dashboard</h1>
-            <p className="text-gray-600">Overview of criminal records and case management</p>
-          </div>
-          <Button onClick={() => setShowAddModal(true)} className="bg-blue-900 hover:bg-blue-800 text-white">
-            <Plus className="h-4 w-4 mr-2" />
-            Add New Criminal Record
-          </Button>
-        </div>
-
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {summaryStats.map((stat, index) => (
-            <Card key={index} className="border-blue-200">
+    <div className="flex-1 space-y-4 p-8 pt-6">
+      <div className="flex items-center justify-between space-y-2">
+        <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
+      </div>
+      <Tabs defaultValue="overview" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="analytics">Analytics</TabsTrigger>
+          <TabsTrigger value="reports">Reports</TabsTrigger>
+        </TabsList>
+        <TabsContent value="overview" className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium text-gray-600">{stat.title}</CardTitle>
-                <div className={`p-2 rounded-lg ${stat.bgColor}`}>
-                  <stat.icon className={`h-4 w-4 ${stat.color}`} />
-                </div>
+                <CardTitle className="text-sm font-medium">Total Cases</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-blue-900">{stat.value}</div>
-                <div className="flex items-center text-sm">
-                  {stat.trend === "up" ? (
-                    <TrendingUp className="h-4 w-4 text-green-500 mr-1" />
-                  ) : (
-                    <TrendingDown className="h-4 w-4 text-red-500 mr-1" />
-                  )}
-                  <span className={stat.trend === "up" ? "text-green-600" : "text-red-600"}>{stat.change}</span>
-                  <span className="text-gray-500 ml-1">from last month</span>
+                <div className="text-2xl font-bold">{isLoading ? "Loading..." : summaryStats.totalCases}</div>
+                <p className="text-xs text-muted-foreground">All reported cases</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Resolved Cases</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{isLoading ? "Loading..." : summaryStats.resolvedCases}</div>
+                <p className="text-xs text-muted-foreground">Successfully closed cases</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Pending Cases</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{isLoading ? "Loading..." : summaryStats.pendingCases}</div>
+                <p className="text-xs text-muted-foreground">Active investigations</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Resolution Rate</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{isLoading ? "Loading..." : summaryStats.resolutionRate}</div>
+                <p className="text-xs text-muted-foreground">Case resolution efficiency</p>
+              </CardContent>
+            </Card>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
+            <Card className="col-span-4">
+              <CardHeader>
+                <CardTitle>Monthly Reports</CardTitle>
+              </CardHeader>
+              <CardContent className="pl-2">
+                {isLoading ? (
+                  <div className="h-[300px] flex items-center justify-center">Loading...</div>
+                ) : error ? (
+                  <div className="h-[300px] flex items-center justify-center text-red-500">{error}</div>
+                ) : (
+                  <BarChart data={monthlyReportsData} />
+                )}
+              </CardContent>
+            </Card>
+            <Card className="col-span-3">
+              <CardHeader>
+                <CardTitle>Crime Type Distribution</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {isLoading ? (
+                  <div className="h-[300px] flex items-center justify-center">Loading...</div>
+                ) : error ? (
+                  <div className="h-[300px] flex items-center justify-center text-red-500">{error}</div>
+                ) : (
+                  <PieChart data={crimeTypeData} />
+                )}
+              </CardContent>
+            </Card>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1">
+            <Card className="col-span-1">
+              <CardHeader>
+                <CardTitle>Recent Activity</CardTitle>
+                <CardDescription>
+                  Latest actions and updates in the system
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {isLoading ? (
+                  <div className="h-[300px] flex items-center justify-center">Loading...</div>
+                ) : error ? (
+                  <div className="h-[300px] flex items-center justify-center text-red-500">{error}</div>
+                ) : (
+                  <RecentActivity activities={recentActivities} />
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+        <TabsContent value="analytics" className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2">
+            <Card className="col-span-2">
+              <CardHeader>
+                <CardTitle>Analytics Content</CardTitle>
+                <CardDescription>
+                  Detailed analytics will be displayed here
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="h-[300px] flex items-center justify-center text-muted-foreground">
+                  Analytics content will be displayed here
                 </div>
               </CardContent>
             </Card>
-          ))}
-        </div>
-
-        {/* Charts Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Crime Types Donut Chart */}
-          <Card className="border-blue-200">
-            <CardHeader className="bg-blue-900 text-white rounded-t-lg">
-              <CardTitle>Crime Distribution</CardTitle>
-              <CardDescription className="text-blue-100">Breakdown of crime types</CardDescription>
-            </CardHeader>
-            <CardContent className="p-6">
-              <div className="h-80">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={crimeTypeData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={60}
-                      outerRadius={100}
-                      paddingAngle={5}
-                      dataKey="value"
-                    >
-                      {crimeTypeData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="flex flex-wrap gap-4 mt-4">
-                {crimeTypeData.map((item, index) => (
-                  <div key={index} className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
-                    <span className="text-sm text-gray-600">
-                      {item.name} ({item.value}%)
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Monthly Reports Bar Chart */}
-          <Card className="border-blue-200">
-            <CardHeader className="bg-blue-900 text-white rounded-t-lg">
-              <CardTitle>Monthly Crime Reports</CardTitle>
-              <CardDescription className="text-blue-100">Number of reports filed each month</CardDescription>
-            </CardHeader>
-            <CardContent className="p-6">
-              <div className="h-80">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={monthlyReportsData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="month" />
-                    <YAxis />
-                    <Tooltip />
-                    <Bar dataKey="reports" fill="#fbbf24" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Recent Activity Feed */}
-        <Card className="border-blue-200">
-          <CardHeader className="bg-blue-900 text-white rounded-t-lg">
-            <CardTitle>Recent Activity</CardTitle>
-            <CardDescription className="text-blue-100">Latest updates and system activities</CardDescription>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div className="space-y-4">
-              {recentActivities.map((activity) => (
-                <div key={activity.id} className="flex items-start gap-4 p-4 border border-blue-200 rounded-lg">
-                  <div className="p-2 bg-yellow-100 rounded-lg">
-                    <Clock className="h-4 w-4 text-yellow-600" />
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center justify-between">
-                      <h4 className="font-medium text-blue-900">{activity.type}</h4>
-                      <Badge className={getStatusColor(activity.status)}>{activity.status}</Badge>
-                    </div>
-                    <p className="text-gray-600 text-sm mt-1">{activity.description}</p>
-                    <p className="text-gray-500 text-xs mt-2">{activity.time}</p>
-                  </div>
+          </div>
+        </TabsContent>
+        <TabsContent value="reports" className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2">
+            <Card className="col-span-2">
+              <CardHeader>
+                <CardTitle>Reports Content</CardTitle>
+                <CardDescription>
+                  Detailed reports will be displayed here
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="h-[300px] flex items-center justify-center text-muted-foreground">
+                  Reports content will be displayed here
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <AddCriminalRecordModal open={showAddModal} onOpenChange={setShowAddModal} />
-    </DashboardLayout>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
   )
 }

@@ -1,38 +1,59 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { MapPin, Layers, Filter, TrendingUp } from "lucide-react"
+import { apiClient } from "@/lib/api-client"
 
 export default function MapPage() {
   const [selectedCrime, setSelectedCrime] = useState<string | null>(null)
+  const [crimeData, setCrimeData] = useState<any[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
-  // Mock crime data with Ghana locations
-  const crimeData = [
-    {
-      id: 1,
-      type: "Theft",
-      lat: 5.6037,
-      lng: -0.187,
-      location: "Accra Central",
-      severity: "Medium",
-      date: "2024-01-15",
-    },
-    { id: 2, type: "Fraud", lat: 6.6885, lng: -1.6244, location: "Kumasi", severity: "High", date: "2024-01-12" },
-    { id: 3, type: "Assault", lat: 9.4034, lng: -0.8424, location: "Tamale", severity: "Low", date: "2024-01-10" },
-    { id: 4, type: "Burglary", lat: 5.5502, lng: -0.2174, location: "Tema", severity: "Medium", date: "2024-01-08" },
-    {
-      id: 5,
-      type: "Drug Offense",
-      lat: 4.8845,
-      lng: -2.32,
-      location: "Takoradi",
-      severity: "High",
-      date: "2024-01-05",
-    },
-  ]
+  useEffect(() => {
+    const fetchCrimeMapData = async () => {
+      setIsLoading(true)
+      setError(null)
+      try {
+        const response = await apiClient.getCrimeMapData()
+        setCrimeData(response.data)
+      } catch (err) {
+        console.error("Failed to fetch crime map data:", err)
+        setError("Failed to load crime map data.")
+        // Fallback to mock data if API fails
+        setCrimeData([
+          {
+            id: 1,
+            type: "Theft",
+            lat: 5.6037,
+            lng: -0.187,
+            location: "Accra Central",
+            severity: "Medium",
+            date: "2024-01-15",
+          },
+          { id: 2, type: "Fraud", lat: 6.6885, lng: -1.6244, location: "Kumasi", severity: "High", date: "2024-01-12" },
+          { id: 3, type: "Assault", lat: 9.4034, lng: -0.8424, location: "Tamale", severity: "Low", date: "2024-01-10" },
+          { id: 4, type: "Burglary", lat: 5.5502, lng: -0.2174, location: "Tema", severity: "Medium", date: "2024-01-08" },
+          {
+            id: 5,
+            type: "Drug Offense",
+            lat: 4.8845,
+            lng: -2.32,
+            location: "Takoradi",
+            severity: "High",
+            date: "2024-01-05",
+          },
+        ])
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchCrimeMapData()
+  }, [])
 
   const getSeverityColor = (severity: string) => {
     switch (severity) {

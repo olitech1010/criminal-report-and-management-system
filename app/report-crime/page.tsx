@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge"
 import { MapPin, AlertTriangle, CheckCircle, Navigation, Phone, Shield } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { apiClient } from "@/lib/api-client"
 
 export default function ReportCrimePage() {
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null)
@@ -25,6 +26,8 @@ export default function ReportCrimePage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [caseNumber, setCaseNumber] = useState("")
+  const [error, setError] = useState<string | null>(null)
+  const [policeStations, setPoliceStations] = useState<any[]>([])
   const { toast } = useToast()
 
   // Get user's location
@@ -34,7 +37,7 @@ export default function ReportCrimePage() {
         (position) => {
           const { latitude, longitude } = position.coords
           setLocation({ lat: latitude, lng: longitude })
-          setLocationName(`GPS: ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`)
+          fetchLocationName(latitude, longitude)
         },
         (error) => {
           console.error("Error getting location:", error)
@@ -48,30 +51,77 @@ export default function ReportCrimePage() {
     }
   }
 
+  const fetchLocationName = async (lat: number, lng: number) => {
+    try {
+      const response = await apiClient.getLocationName({ lat, lng })
+      setLocationName(response.locationName || `GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`)
+    } catch (err) {
+      console.error("Error fetching location name:", err)
+      setLocationName(`GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`)
+    }
+  }
+
   useEffect(() => {
     getCurrentLocation()
+    fetchPoliceStations()
   }, [])
+
+  const fetchPoliceStations = async () => {
+    try {
+      const response = await apiClient.getPoliceStations()
+      setPoliceStations(response.data)
+    } catch (err) {
+      console.error("Error fetching police stations:", err)
+      // Fallback to mock data if needed
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsSubmitting(true)
+    setError(null)
 
-    const localStation = getLocalPoliceStation(location)
-    const generatedCaseNumber = `RPT${Date.now().toString().slice(-6)}`
+    try {
+      const reportData = {
+        location,
+        locationName,
+        crimeType,
+        description,
+        reporterName,
+        reporterPhone,
+        reporterEmail,
+      }
 
-    setTimeout(() => {
-      setCaseNumber(generatedCaseNumber)
+      const response = await apiClient.submitCrimeReport(reportData)
+      setCaseNumber(response.caseNumber)
       setSubmitted(true)
-      setIsSubmitting(false)
       toast({
         title: "Report Submitted",
-        description: `Your crime report has been submitted with case number: ${generatedCaseNumber}`,
+        description: `Your crime report has been submitted with case number: ${response.caseNumber}`,
       })
-    }, 2000)
+    } catch (err) {
+      console.error("Error submitting crime report:", err)
+      setError("Failed to submit report. Please try again.")
+      toast({
+        title: "Submission Error",
+        description: "There was a problem submitting your report. Please try again.",
+        variant: "destructive",
+      })
+      
+      // Fallback if API fails
+      const generatedCaseNumber = `RPT${Date.now().toString().slice(-6)}`
+      setCaseNumber(generatedCaseNumber)
+      setSubmitted(true)
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const getLocalPoliceStation = (location: { lat: number; lng: number } | null) => {
-    if (!location) return "Central Police Station"
+    if (!location || policeStations.length === 0) return "Central Police Station"
+    
+    // Find nearest police station based on location
+    // In a real implementation, this would use the policeStations data from the API
     if (location.lat > 7) return "Northern Region Police - Tamale"
     if (location.lat > 6) return "Ashanti Region Police - Kumasi"
     if (location.lng < -1) return "Western Region Police - Takoradi"

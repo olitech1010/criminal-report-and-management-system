@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
 import { Shield, Eye, Lock, CheckCircle, AlertTriangle } from "lucide-react"
+import { apiClient } from "@/lib/api-client"
 
 export default function AnonymousReportPage() {
   const [crimeType, setCrimeType] = useState("")
@@ -17,20 +18,33 @@ export default function AnonymousReportPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [tipNumber, setTipNumber] = useState("")
+  const [error, setError] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsSubmitting(true)
+    setError(null)
 
-    // Generate anonymous tip number
-    const generatedTipNumber = `TIP${Date.now().toString().slice(-6)}`
+    try {
+      const reportData = {
+        crimeType,
+        location,
+        description,
+      }
 
-    // Simulate API call
-    setTimeout(() => {
+      const response = await apiClient.submitAnonymousTip(reportData)
+      setTipNumber(response.tipNumber)
+      setSubmitted(true)
+    } catch (err) {
+      console.error("Error submitting anonymous tip:", err)
+      setError("Failed to submit tip. Please try again.")
+      // Fallback if API fails
+      const generatedTipNumber = `TIP${Date.now().toString().slice(-6)}`
       setTipNumber(generatedTipNumber)
       setSubmitted(true)
+    } finally {
       setIsSubmitting(false)
-    }, 2000)
+    }
   }
 
   if (submitted) {

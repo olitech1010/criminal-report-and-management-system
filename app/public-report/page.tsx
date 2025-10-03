@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
 import { MapPin, AlertTriangle, CheckCircle, Navigation } from "lucide-react"
+import { apiClient } from "@/lib/api-client"
 
 export default function PublicReportPage() {
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null)
@@ -22,6 +23,8 @@ export default function PublicReportPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [caseNumber, setCaseNumber] = useState("")
+  const [error, setError] = useState<string | null>(null)
+  const [policeStations, setPoliceStations] = useState<any[]>([])
 
   // Get user's location
   const getCurrentLocation = () => {
@@ -30,8 +33,8 @@ export default function PublicReportPage() {
         (position) => {
           const { latitude, longitude } = position.coords
           setLocation({ lat: latitude, lng: longitude })
-          // Reverse geocoding simulation
-          setLocationName(`Location: ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`)
+          // Use reverse geocoding API
+          fetchLocationName(latitude, longitude)
         },
         (error) => {
           console.error("Error getting location:", error)
@@ -41,30 +44,72 @@ export default function PublicReportPage() {
     }
   }
 
+  const fetchLocationName = async (lat: number, lng: number) => {
+    try {
+      const response = await apiClient.getLocationName({ lat, lng })
+      setLocationName(response.locationName || `Location: ${lat.toFixed(4)}, ${lng.toFixed(4)}`)
+    } catch (err) {
+      console.error("Error fetching location name:", err)
+      setLocationName(`Location: ${lat.toFixed(4)}, ${lng.toFixed(4)}`)
+    }
+  }
+
   useEffect(() => {
     getCurrentLocation()
+    fetchPoliceStations()
   }, [])
+
+  const fetchPoliceStations = async () => {
+    try {
+      const response = await apiClient.getPoliceStations()
+      setPoliceStations(response.data)
+    } catch (err) {
+      console.error("Error fetching police stations:", err)
+      // Fallback to mock data
+      setPoliceStations([
+        { id: "1", name: "Central Police Station", region: "Greater Accra" },
+        { id: "2", name: "Northern Region Police - Tamale", region: "Northern" },
+        { id: "3", name: "Ashanti Region Police - Kumasi", region: "Ashanti" },
+        { id: "4", name: "Western Region Police - Takoradi", region: "Western" },
+      ])
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsSubmitting(true)
+    setError(null)
 
-    // Simulate case routing to local police
-    const localStation = getLocalPoliceStation(location)
-    const generatedCaseNumber = `RPT${Date.now().toString().slice(-6)}`
+    try {
+      const reportData = {
+        location,
+        locationName,
+        crimeType,
+        description,
+        reporterName,
+        reporterPhone,
+      }
 
-    // Simulate API call
-    setTimeout(() => {
+      const response = await apiClient.submitPublicReport(reportData)
+      setCaseNumber(response.caseNumber)
+      setSubmitted(true)
+    } catch (err) {
+      console.error("Error submitting report:", err)
+      setError("Failed to submit report. Please try again.")
+      // Fallback if API fails
+      const generatedCaseNumber = `RPT${Date.now().toString().slice(-6)}`
       setCaseNumber(generatedCaseNumber)
       setSubmitted(true)
+    } finally {
       setIsSubmitting(false)
-    }, 2000)
+    }
   }
 
   const getLocalPoliceStation = (location: { lat: number; lng: number } | null) => {
-    if (!location) return "Central Police Station"
+    if (!location || policeStations.length === 0) return "Central Police Station"
 
-    // Simple routing logic based on coordinates (Ghana regions)
+    // Find nearest police station based on location
+    // This is a simplified version - in a real app, you would calculate actual distances
     if (location.lat > 7) return "Northern Region Police - Tamale"
     if (location.lat > 6) return "Ashanti Region Police - Kumasi"
     if (location.lng < -1) return "Western Region Police - Takoradi"

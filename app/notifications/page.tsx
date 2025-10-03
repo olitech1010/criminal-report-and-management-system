@@ -1,12 +1,13 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { apiClient } from "@/lib/api-client"
 import {
   Search,
   Filter,
@@ -26,84 +27,101 @@ export default function NotificationsPage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [typeFilter, setTypeFilter] = useState("all")
   const [statusFilter, setStatusFilter] = useState("all")
+  const [notifications, setNotifications] = useState<any[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
 
-  // Mock notifications data
-  const notifications = [
-    {
-      id: "1",
-      title: "Emergency Case Assignment",
-      message:
-        "Armed robbery case RPT001 has been assigned to you. Immediate attention required at Accra Central Market.",
-      type: "urgent",
-      priority: "urgent",
-      timestamp: "2024-01-20T10:30:00Z",
-      read: false,
-      sender: "Chief Inspector Mensah",
-      senderRole: "Chief Inspector",
-      relatedId: "RPT001",
-    },
-    {
-      id: "2",
-      title: "Case Status Update",
-      message: "Domestic violence case RPT002 has been updated with new evidence. Witness statements have been added.",
-      type: "case_updated",
-      priority: "high",
-      timestamp: "2024-01-20T09:15:00Z",
-      read: false,
-      sender: "Officer Grace Osei",
-      senderRole: "Constable",
-      relatedId: "RPT002",
-    },
-    {
-      id: "3",
-      title: "New Crime Report Submitted",
-      message:
-        "Cybercrime report submitted from Kumasi Tech Hub requires immediate investigation. Online banking fraud suspected.",
-      type: "new_report",
-      priority: "medium",
-      timestamp: "2024-01-20T08:45:00Z",
-      read: true,
-      sender: "Public Report System",
-      senderRole: "System",
-      relatedId: "RPT003",
-    },
-    {
-      id: "4",
-      title: "Officer Assignment Notification",
-      message:
-        "You have been assigned to the Narcotics Division task force. Report to headquarters tomorrow at 8:00 AM.",
-      type: "case_assigned",
-      priority: "medium",
-      timestamp: "2024-01-19T16:20:00Z",
-      read: true,
-      sender: "Admin Department",
-      senderRole: "Administrator",
-    },
-    {
-      id: "5",
-      title: "System Maintenance Alert",
-      message:
-        "Scheduled system maintenance will occur tonight from 11 PM to 2 AM. Please save your work before this time.",
-      type: "system",
-      priority: "low",
-      timestamp: "2024-01-19T14:00:00Z",
-      read: true,
-      sender: "IT Department",
-      senderRole: "Technical",
-    },
-    {
-      id: "6",
-      title: "Evidence Submission",
-      message: "New forensic evidence has been submitted for case RPT001. DNA analysis results are now available.",
-      type: "evidence",
-      priority: "high",
-      timestamp: "2024-01-19T11:30:00Z",
-      read: false,
-      sender: "Forensics Lab",
-      senderRole: "Forensic Analyst",
-      relatedId: "RPT001",
-    },
-  ]
+  useEffect(() => {
+    const fetchNotifications = async () => {
+      setIsLoading(true)
+      setError(null)
+      try {
+        const filters: Record<string, string> = {
+          page: currentPage.toString(),
+        }
+        
+        if (searchTerm) {
+          filters.search = searchTerm
+        }
+        
+        if (typeFilter !== "all") {
+          filters.type = typeFilter
+        }
+        
+        if (statusFilter !== "all") {
+          filters.status = statusFilter
+        }
+        
+        const response = await apiClient.getNotifications(filters)
+        setNotifications(response.data)
+        setTotalPages(response.meta?.totalPages || 1)
+      } catch (err) {
+        console.error("Failed to fetch notifications:", err)
+        setError("Failed to load notifications.")
+        // Fallback to mock data if API fails
+        setNotifications([
+          {
+            id: "1",
+            title: "Emergency Case Assignment",
+            message:
+              "Armed robbery case RPT001 has been assigned to you. Immediate attention required at Accra Central Market.",
+            type: "urgent",
+            priority: "urgent",
+            timestamp: "2024-01-20T10:30:00Z",
+            read: false,
+            sender: "Chief Inspector Mensah",
+            senderRole: "Chief Inspector",
+            relatedId: "RPT001",
+          },
+          {
+            id: "2",
+            title: "Case Status Update",
+            message: "Domestic violence case RPT002 has been updated with new evidence. Witness statements have been added.",
+            type: "case_updated",
+            priority: "high",
+            timestamp: "2024-01-20T09:15:00Z",
+            read: false,
+            sender: "Officer Grace Osei",
+            senderRole: "Constable",
+            relatedId: "RPT002",
+          },
+          // Add more mock notifications if needed
+        ])
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchNotifications()
+  }, [searchTerm, typeFilter, statusFilter, currentPage])
+
+  const markAsRead = async (id: string) => {
+    try {
+      await apiClient.markNotificationAsRead(id)
+      // Update the local state to reflect the change
+      setNotifications(prevNotifications =>
+        prevNotifications.map(notification =>
+          notification.id === id ? { ...notification, read: true } : notification
+        )
+      )
+    } catch (err) {
+      console.error("Failed to mark notification as read:", err)
+    }
+  }
+
+  const deleteNotification = async (id: string) => {
+    try {
+      await apiClient.deleteNotification(id)
+      // Remove the notification from the local state
+      setNotifications(prevNotifications =>
+        prevNotifications.filter(notification => notification.id !== id)
+      )
+    } catch (err) {
+      console.error("Failed to delete notification:", err)
+    }
+  }
 
   const getNotificationIcon = (type: string) => {
     switch (type) {

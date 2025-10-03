@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Search, Plus, Filter, Eye, Edit, Trash2, Users, Shield, Award, Clock, Phone, Mail, MapPin } from "lucide-react"
 import { AddOfficerModal } from "@/components/modals/add-officer-modal"
 import { ViewOfficerModal } from "@/components/modals/view-officer-modal"
+import { apiClient } from "@/lib/api-client"
 
 export default function OfficersPage() {
   const [searchTerm, setSearchTerm] = useState("")
@@ -20,106 +21,137 @@ export default function OfficersPage() {
   const [showAddModal, setShowAddModal] = useState(false)
   const [showViewModal, setShowViewModal] = useState(false)
   const [selectedOfficer, setSelectedOfficer] = useState<any>(null)
+  const [officers, setOfficers] = useState<any[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
 
-  // Mock officers data
-  const officers = [
-    {
-      id: "OFF001",
-      name: "Kwame Asante",
-      badgeNumber: "GP001234",
-      rank: "Inspector",
-      department: "Criminal Investigation Department",
-      assignedCases: 12,
-      resolvedCases: 45,
-      status: "Active",
-      phone: "+233244123456",
-      email: "k.asante@police.gov.gh",
-      joinDate: "2018-03-15",
-      performance: 92,
-      location: "Accra Central Station",
-      specialization: "Armed Robbery, Theft Investigation",
-    },
-    {
-      id: "OFF002",
-      name: "Ama Serwaa",
-      badgeNumber: "GP001235",
-      rank: "Sergeant",
-      department: "Traffic Division",
-      assignedCases: 8,
-      resolvedCases: 67,
-      status: "Active",
-      phone: "+233244123457",
-      email: "a.serwaa@police.gov.gh",
-      joinDate: "2019-07-22",
-      performance: 88,
-      location: "Tema Highway Patrol",
-      specialization: "Traffic Enforcement, Vehicle Crimes",
-    },
-    {
-      id: "OFF003",
-      name: "John Mensah",
-      badgeNumber: "GP001236",
-      rank: "Chief Inspector",
-      department: "Narcotics Division",
-      assignedCases: 15,
-      resolvedCases: 89,
-      status: "Active",
-      phone: "+233244123458",
-      email: "j.mensah@police.gov.gh",
-      joinDate: "2015-11-08",
-      performance: 95,
-      location: "Kumasi Regional Command",
-      specialization: "Drug Enforcement, Organized Crime",
-    },
-    {
-      id: "OFF004",
-      name: "Grace Osei",
-      badgeNumber: "GP001237",
-      rank: "Constable",
-      department: "Cybercrime Unit",
-      assignedCases: 6,
-      resolvedCases: 23,
-      status: "On Leave",
-      phone: "+233244123459",
-      email: "g.osei@police.gov.gh",
-      joinDate: "2021-05-30",
-      performance: 85,
-      location: "Accra Cybercrime Center",
-      specialization: "Digital Forensics, Online Fraud",
-    },
-    {
-      id: "OFF005",
-      name: "Samuel Boateng",
-      badgeNumber: "GP001238",
-      rank: "Detective",
-      department: "Fraud Investigation",
-      assignedCases: 10,
-      resolvedCases: 34,
-      status: "Active",
-      phone: "+233244123460",
-      email: "s.boateng@police.gov.gh",
-      joinDate: "2020-09-12",
-      performance: 90,
-      location: "Takoradi Financial Crimes Unit",
-      specialization: "Financial Crimes, Corporate Fraud",
-    },
-    {
-      id: "OFF006",
-      name: "Akosua Darko",
-      badgeNumber: "GP001239",
-      rank: "Inspector",
-      department: "Community Policing",
-      assignedCases: 14,
-      resolvedCases: 52,
-      status: "Active",
-      phone: "+233244123461",
-      email: "a.darko@police.gov.gh",
-      joinDate: "2017-01-20",
-      performance: 91,
-      location: "Tamale Northern Command",
-      specialization: "Community Relations, Domestic Violence",
-    },
-  ]
+  useEffect(() => {
+    const fetchOfficers = async () => {
+      setIsLoading(true)
+      setError(null)
+      try {
+        const filters: Record<string, string> = {
+          page: currentPage.toString(),
+        }
+        
+        if (searchTerm) {
+          filters.search = searchTerm
+        }
+        
+        if (rankFilter !== "all") {
+          filters.rank = rankFilter
+        }
+        
+        if (statusFilter !== "all") {
+          filters.status = statusFilter
+        }
+        
+        if (departmentFilter !== "all") {
+          filters.department = departmentFilter
+        }
+        
+        const response = await apiClient.getOfficers(filters)
+        setOfficers(response.data)
+        setTotalPages(response.meta?.totalPages || 1)
+      } catch (err) {
+        console.error("Failed to fetch officers:", err)
+        setError("Failed to load officers.")
+        // Fallback to mock data if API fails
+        setOfficers([
+          {
+            id: "OFF001",
+            name: "Kwame Asante",
+            badgeNumber: "GP001234",
+            rank: "Inspector",
+            department: "Criminal Investigation Department",
+            assignedCases: 12,
+            resolvedCases: 45,
+            status: "Active",
+            phone: "+233244123456",
+            email: "k.asante@police.gov.gh",
+            joinDate: "2018-03-15",
+            performance: 92,
+            location: "Accra Central Station",
+            specialization: "Armed Robbery, Theft Investigation",
+          },
+          {
+            id: "OFF002",
+            name: "Ama Serwaa",
+            badgeNumber: "GP001235",
+            rank: "Sergeant",
+            department: "Traffic Division",
+            assignedCases: 8,
+            resolvedCases: 67,
+            status: "Active",
+            phone: "+233244123457",
+            email: "a.serwaa@police.gov.gh",
+            joinDate: "2019-07-22",
+            performance: 88,
+            location: "Tema Highway Patrol",
+            specialization: "Traffic Enforcement, Vehicle Crimes",
+          },
+          // Add more mock officers if needed
+        ])
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchOfficers()
+  }, [searchTerm, rankFilter, statusFilter, departmentFilter, currentPage])
+
+  const handleViewOfficer = async (officerId: string) => {
+    try {
+      const officer = await apiClient.getOfficer(officerId)
+      setSelectedOfficer(officer)
+      setShowViewModal(true)
+    } catch (err) {
+      console.error("Failed to fetch officer details:", err)
+      // If API fails, use the officer from the list
+      const officer = officers.find(o => o.id === officerId)
+      if (officer) {
+        setSelectedOfficer(officer)
+        setShowViewModal(true)
+      }
+    }
+  }
+
+  const handleAddOfficer = () => {
+    setShowAddModal(true)
+  }
+
+  const handleOfficerAdded = async () => {
+    setShowAddModal(false)
+    // Refresh the officers list
+    const filters: Record<string, string> = {
+      page: currentPage.toString(),
+    }
+    
+    if (searchTerm) {
+      filters.search = searchTerm
+    }
+    
+    if (rankFilter !== "all") {
+      filters.rank = rankFilter
+    }
+    
+    if (statusFilter !== "all") {
+      filters.status = statusFilter
+    }
+    
+    if (departmentFilter !== "all") {
+      filters.department = departmentFilter
+    }
+    
+    try {
+      const response = await apiClient.getOfficers(filters)
+      setOfficers(response.data)
+    } catch (err) {
+      console.error("Failed to refresh officers:", err)
+    }
+  }
 
   const getStatusColor = (status: string) => {
     switch (status) {

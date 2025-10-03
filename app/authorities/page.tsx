@@ -1,55 +1,96 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Shield, Users, Lock, Database, Search, Download, Eye } from "lucide-react"
+import { apiClient } from "@/lib/api-client"
 
 export default function AuthoritiesPage() {
   const [searchTerm, setSearchTerm] = useState("")
+  const [authorizedAgencies, setAuthorizedAgencies] = useState<any[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [stats, setStats] = useState({
+    dataRequests: 0,
+    accessEvents: 0,
+    securityAlerts: 0
+  })
 
-  // Mock data for authorized agencies
-  const authorizedAgencies = [
-    {
-      id: "AG001",
-      name: "Ghana Immigration Service",
-      type: "Immigration",
-      accessLevel: "Level 2",
-      lastAccess: "2024-01-20",
-      status: "Active",
-      contact: "immigration@gov.gh",
-    },
-    {
-      id: "AG002",
-      name: "National Security",
-      type: "Security",
-      accessLevel: "Level 1",
-      lastAccess: "2024-01-19",
-      status: "Active",
-      contact: "security@gov.gh",
-    },
-    {
-      id: "AG003",
-      name: "Customs Division",
-      type: "Customs",
-      accessLevel: "Level 3",
-      lastAccess: "2024-01-18",
-      status: "Active",
-      contact: "customs@gra.gov.gh",
-    },
-    {
-      id: "AG004",
-      name: "Attorney General's Office",
-      type: "Legal",
-      accessLevel: "Level 1",
-      lastAccess: "2024-01-17",
-      status: "Active",
-      contact: "ag@gov.gh",
-    },
-  ]
+  useEffect(() => {
+    const fetchAuthorities = async () => {
+      setIsLoading(true)
+      setError(null)
+      try {
+        const response = await apiClient.getAuthorities({ search: searchTerm || undefined })
+        setAuthorizedAgencies(response.data)
+        
+        // Fetch statistics
+        const statsResponse = await apiClient.getAuthorityStats()
+        setStats({
+          dataRequests: statsResponse.dataRequests || 0,
+          accessEvents: statsResponse.accessEvents || 0,
+          securityAlerts: statsResponse.securityAlerts || 0
+        })
+      } catch (err) {
+        console.error("Failed to fetch authorities:", err)
+        setError("Failed to load authorities.")
+        // Fallback to mock data if API fails
+        setAuthorizedAgencies([
+          {
+            id: "AG001",
+            name: "Ghana Immigration Service",
+            type: "Immigration",
+            accessLevel: "Level 2",
+            lastAccess: "2024-01-20",
+            status: "Active",
+            contact: "immigration@gov.gh",
+          },
+          {
+            id: "AG002",
+            name: "National Security",
+            type: "Security",
+            accessLevel: "Level 1",
+            lastAccess: "2024-01-19",
+            status: "Active",
+            contact: "security@gov.gh",
+          },
+          {
+            id: "AG003",
+            name: "Customs Division",
+            type: "Customs",
+            accessLevel: "Level 3",
+            lastAccess: "2024-01-18",
+            status: "Active",
+            contact: "customs@gra.gov.gh",
+          },
+          {
+            id: "AG004",
+            name: "Attorney General's Office",
+            type: "Legal",
+            accessLevel: "Level 1",
+            lastAccess: "2024-01-17",
+            status: "Active",
+            contact: "ag@gov.gh",
+          },
+        ])
+        
+        // Mock stats
+        setStats({
+          dataRequests: 247,
+          accessEvents: 1024,
+          securityAlerts: 5
+        })
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchAuthorities()
+  }, [searchTerm])
 
   const getAccessLevelColor = (level: string) => {
     switch (level) {

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -8,80 +8,95 @@ import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Search, FileText, MapPin, User, Gavel, AlertTriangle } from "lucide-react"
+import { apiClient } from "@/lib/api-client"
 
 export default function CaseTrackingPage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [typeFilter, setTypeFilter] = useState("all")
+  const [cases, setCases] = useState<any[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
 
-  // Mock case data with arrests, convictions, and investigations
-  const cases = [
-    {
-      id: "CASE001",
-      type: "Investigation",
-      title: "Armed Robbery - Accra Central Bank",
-      suspect: "John Doe",
-      officer: "Officer Kwame Asante",
-      status: "Under Investigation",
-      priority: "High",
-      date: "2024-01-20",
-      location: "Accra Central",
-      stage: "Evidence Collection",
-      progress: 65,
-    },
-    {
-      id: "CASE002",
-      type: "Arrest",
-      title: "Drug Possession - Kumasi Market",
-      suspect: "Jane Smith",
-      officer: "Officer Ama Serwaa",
-      status: "Arrested",
-      priority: "Medium",
-      date: "2024-01-18",
-      location: "Kumasi",
-      stage: "Awaiting Trial",
-      progress: 80,
-    },
-    {
-      id: "CASE003",
-      type: "Conviction",
-      title: "Fraud - Mobile Money Scam",
-      suspect: "Michael Johnson",
-      officer: "Officer John Mensah",
-      status: "Convicted",
-      priority: "High",
-      date: "2024-01-15",
-      location: "Tamale",
-      stage: "Sentenced",
-      progress: 100,
-    },
-    {
-      id: "CASE004",
-      type: "Investigation",
-      title: "Domestic Violence - East Legon",
-      suspect: "Robert Wilson",
-      officer: "Officer Grace Osei",
-      status: "Under Investigation",
-      priority: "High",
-      date: "2024-01-19",
-      location: "Accra",
-      stage: "Witness Interviews",
-      progress: 45,
-    },
-    {
-      id: "CASE005",
-      type: "Arrest",
-      title: "Vehicle Theft - Tema Harbor",
-      suspect: "Samuel Brown",
-      officer: "Officer Kwame Asante",
-      status: "Arrested",
-      priority: "Medium",
-      date: "2024-01-17",
-      location: "Tema",
-      stage: "Charging",
-      progress: 75,
-    },
-  ]
+  useEffect(() => {
+    const fetchCases = async () => {
+      setIsLoading(true)
+      setError(null)
+      try {
+        const filters: Record<string, string> = {
+          page: currentPage.toString(),
+        }
+        
+        if (searchTerm) {
+          filters.search = searchTerm
+        }
+        
+        if (statusFilter !== "all") {
+          filters.status = statusFilter
+        }
+        
+        if (typeFilter !== "all") {
+          filters.type = typeFilter
+        }
+        
+        const response = await apiClient.getCases(filters)
+        setCases(response.data)
+        setTotalPages(response.meta?.totalPages || 1)
+      } catch (err) {
+        console.error("Failed to fetch cases:", err)
+        setError("Failed to load cases.")
+        // Fallback to mock data if API fails
+        setCases([
+          {
+            id: "CASE001",
+            type: "Investigation",
+            title: "Armed Robbery - Accra Central Bank",
+            suspect: "John Doe",
+            officer: "Officer Kwame Asante",
+            status: "Under Investigation",
+            priority: "High",
+            date: "2024-01-20",
+            location: "Accra Central",
+            stage: "Evidence Collection",
+            progress: 65,
+          },
+          {
+            id: "CASE002",
+            type: "Arrest",
+            title: "Drug Possession - Kumasi Market",
+            suspect: "Jane Smith",
+            officer: "Officer Ama Serwaa",
+            status: "Arrested",
+            priority: "Medium",
+            date: "2024-01-18",
+            location: "Kumasi",
+            stage: "Awaiting Trial",
+            progress: 80,
+          },
+          {
+            id: "CASE003",
+            type: "Conviction",
+            title: "Fraud - Mobile Money Scam",
+            suspect: "Michael Johnson",
+            officer: "Officer John Mensah",
+            status: "Convicted",
+            priority: "High",
+            date: "2024-01-15",
+            location: "Tamale",
+            stage: "Sentenced",
+            progress: 100,
+          },
+          // Add more mock cases if needed
+        ])
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchCases()
+  }, [searchTerm, statusFilter, typeFilter, currentPage])
 
   const getStatusColor = (status: string) => {
     switch (status) {

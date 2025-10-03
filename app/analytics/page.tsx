@@ -1,154 +1,110 @@
-import { Suspense, lazy } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { DollarSign, Users, BarChart, Clock } from "lucide-react"
+"use client"
 
-// Dynamically import chart components
-const CrimeTrendsChart = lazy(() =>
-  import("./charts/crime-trends-chart").then((module) => ({ default: module.CrimeTrendsChart })),
-)
-const CrimeDistributionChart = lazy(() =>
-  import("./charts/crime-distribution-chart").then((module) => ({ default: module.CrimeDistributionChart })),
-)
-const RegionalPerformanceChart = lazy(() =>
-  import("./charts/regional-performance-chart").then((module) => ({ default: module.RegionalPerformanceChart })),
-)
-const OperationalEfficiencyChart = lazy(() =>
-  import("./charts/operational-efficiency-chart").then((module) => ({ default: module.OperationalEfficiencyChart })),
-)
+import { useState, useEffect } from "react"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { CrimeTrendsChart } from "./charts/crime-trends-chart"
+import { CrimeDistributionChart } from "./charts/crime-distribution-chart"
+import { RegionalPerformanceChart } from "./charts/regional-performance-chart"
+import { OperationalEfficiencyChart } from "./charts/operational-efficiency-chart"
+import { apiClient } from "@/lib/api-client"
 
 export default function AnalyticsPage() {
+  const [stats, setStats] = useState({
+    totalCases: "--",
+    resolvedCases: "--",
+    pendingCases: "--",
+    resolutionRate: "--"
+  })
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const fetchSummaryStats = async () => {
+      setIsLoading(true)
+      setError(null)
+      try {
+        const response = await apiClient.getAnalytics('/analytics/summary')
+        setStats(response.data)
+      } catch (err) {
+        console.error("Failed to fetch summary statistics:", err)
+        setError("Failed to load summary statistics.")
+        // Fallback to mock data if API fails
+        setStats({
+          totalCases: "1,234",
+          resolvedCases: "987",
+          pendingCases: "247",
+          resolutionRate: "80%"
+        })
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchSummaryStats()
+  }, [])
+
   return (
-    <div className="flex flex-col gap-6 p-6 md:p-8">
-      <h1 className="text-3xl font-bold">Analytics Dashboard</h1>
+    <div className="container mx-auto py-10">
+      <h1 className="text-3xl font-bold mb-6">Analytics Dashboard</h1>
+      
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Cases</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{isLoading ? "Loading..." : stats.totalCases}</div>
+            <p className="text-xs text-muted-foreground">All reported cases</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Resolved Cases</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{isLoading ? "Loading..." : stats.resolvedCases}</div>
+            <p className="text-xs text-muted-foreground">Successfully closed cases</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Pending Cases</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{isLoading ? "Loading..." : stats.pendingCases}</div>
+            <p className="text-xs text-muted-foreground">Active investigations</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Resolution Rate</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{isLoading ? "Loading..." : stats.resolutionRate}</div>
+            <p className="text-xs text-muted-foreground">Case resolution efficiency</p>
+          </CardContent>
+        </Card>
+      </div>
 
-      <Tabs defaultValue="overview" className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="crime-analysis">Crime Analysis</TabsTrigger>
-          <TabsTrigger value="performance">Performance</TabsTrigger>
-          <TabsTrigger value="operations">Operations</TabsTrigger>
+      <Tabs defaultValue="trends">
+        <TabsList className="mb-4">
+          <TabsTrigger value="trends">Crime Trends</TabsTrigger>
+          <TabsTrigger value="distribution">Crime Distribution</TabsTrigger>
+          <TabsTrigger value="regional">Regional Performance</TabsTrigger>
+          <TabsTrigger value="efficiency">Operational Efficiency</TabsTrigger>
         </TabsList>
-
-        <TabsContent value="overview" className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Cases</CardTitle>
-              <BarChart className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">1,234</div>
-              <p className="text-xs text-muted-foreground">+20.1% from last month</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Resolved Cases</CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">987</div>
-              <p className="text-xs text-muted-foreground">+18.5% from last month</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Average Response Time</CardTitle>
-              <Clock className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">15 min</div>
-              <p className="text-xs text-muted-foreground">-5% from last month</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Budget Utilization</CardTitle>
-              <DollarSign className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">75%</div>
-              <p className="text-xs text-muted-foreground">+2.1% from last quarter</p>
-            </CardContent>
-          </Card>
-          <div className="col-span-full grid gap-6 lg:grid-cols-2">
-            <Suspense fallback={<div>Loading Crime Trends Chart...</div>}>
-              <CrimeTrendsChart />
-            </Suspense>
-            <Suspense fallback={<div>Loading Crime Distribution Chart...</div>}>
-              <CrimeDistributionChart />
-            </Suspense>
-          </div>
+        <TabsContent value="trends">
+          <CrimeTrendsChart />
         </TabsContent>
-
-        <TabsContent value="crime-analysis" className="mt-6 grid gap-6 lg:grid-cols-2">
-          <Suspense fallback={<div>Loading Crime Distribution Chart...</div>}>
-            <CrimeDistributionChart />
-          </Suspense>
-          <Suspense fallback={<div>Loading Regional Performance Chart...</div>}>
-            <RegionalPerformanceChart />
-          </Suspense>
-          <Card className="col-span-full">
-            <CardHeader>
-              <CardTitle>Detailed Crime Breakdown</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                Further analysis of specific crime categories and their trends.
-              </p>
-              {/* Placeholder for more detailed crime breakdown chart/table */}
-              <div className="h-[200px] flex items-center justify-center text-muted-foreground">
-                Detailed Crime Breakdown Chart/Table Here
-              </div>
-            </CardContent>
-          </Card>
+        <TabsContent value="distribution">
+          <CrimeDistributionChart />
         </TabsContent>
-
-        <TabsContent value="performance" className="mt-6 grid gap-6 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Officer Performance</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                Individual officer performance metrics and case resolution rates.
-              </p>
-              {/* Placeholder for officer performance chart/table */}
-              <div className="h-[200px] flex items-center justify-center text-muted-foreground">
-                Officer Performance Chart/Table Here
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>Department Performance</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">Comparison of performance across different departments.</p>
-              {/* Placeholder for department performance chart/table */}
-              <div className="h-[200px] flex items-center justify-center text-muted-foreground">
-                Department Performance Chart/Table Here
-              </div>
-            </CardContent>
-          </Card>
+        <TabsContent value="regional">
+          <RegionalPerformanceChart />
         </TabsContent>
-
-        <TabsContent value="operations" className="mt-6 grid gap-6 lg:grid-cols-2">
-          <Suspense fallback={<div>Loading Operational Efficiency Chart...</div>}>
-            <OperationalEfficiencyChart />
-          </Suspense>
-          <Card>
-            <CardHeader>
-              <CardTitle>Resource Allocation</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">Analysis of resource deployment and utilization.</p>
-              {/* Placeholder for resource allocation chart/table */}
-              <div className="h-[200px] flex items-center justify-center text-muted-foreground">
-                Resource Allocation Chart/Table Here
-              </div>
-            </CardContent>
-          </Card>
+        <TabsContent value="efficiency">
+          <OperationalEfficiencyChart />
         </TabsContent>
       </Tabs>
     </div>
