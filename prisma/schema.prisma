@@ -1,0 +1,220 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  name          String
+  role          Role      @default(officer)
+  badgeNumber   String?   @unique
+  department    String?
+  phone         String?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  criminalRecords    CriminalRecord[] @relation("CreatedBy")
+  crimeReports       CrimeReport[]    @relation("CreatedBy")
+  assignedReports    CrimeReport[]    @relation("AssignedOfficer")
+  investigations     Offense[]        @relation("InvestigatingOfficer")
+  collectedEvidence  Evidence[]       @relation("CollectedBy")
+  investigationNotes InvestigationNote[] @relation("NoteCreatedBy")
+  auditLogs          AuditLog[]       @relation("UserAudit")
+}
+
+model CriminalRecord {
+  id            String    @id @default(cuid())
+  recordId      String    @unique
+  firstName     String
+  lastName      String
+  middleName    String?
+  dateOfBirth   DateTime?
+  gender        Gender?
+  nationality   String    @default("Ghanaian")
+  idNumber      String?
+  address       String?
+  phone         String?
+  occupation    String?
+  fingerprintData String?
+  photoUrl      String?
+  createdById   String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  createdBy     User      @relation("CreatedBy", fields: [createdById], references: [id])
+  offenses      Offense[]
+}
+
+model Offense {
+  id                  String    @id @default(cuid())
+  criminalRecordId    String
+  offenseType         String
+  offenseDescription  String?
+  offenseDate         DateTime
+  location            String?
+  latitude            Float?
+  longitude           Float?
+  severity            Severity  @default(Medium)
+  status              OffenseStatus @default(UnderInvestigation)
+  courtCaseNumber     String?
+  sentence            String?
+  fineAmount          Float?
+  investigatingOfficerId String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  // Relations
+  criminalRecord      CriminalRecord @relation(fields: [criminalRecordId], references: [id], onDelete: Cascade)
+  investigatingOfficer User?     @relation("InvestigatingOfficer", fields: [investigatingOfficerId], references: [id])
+  evidence            Evidence[]
+  investigationNotes  InvestigationNote[]
+}
+
+model CrimeReport {
+  id                  String    @id @default(cuid())
+  reportId            String    @unique
+  incidentType        String
+  incidentDescription String
+  incidentDate        DateTime
+  location            String
+  latitude            Float?
+  longitude           Float?
+  reporterName        String?
+  reporterPhone       String?
+  reporterEmail       String?
+  reporterAddress     String?
+  witnessInfo         String?
+  evidenceDescription String?
+  priority            Priority  @default(Medium)
+  status              ReportStatus @default(Reported)
+  assignedOfficerId   String?
+  createdById         String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  // Relations
+  assignedOfficer     User?     @relation("AssignedOfficer", fields: [assignedOfficerId], references: [id])
+  createdBy           User?     @relation("CreatedBy", fields: [createdById], references: [id])
+  evidence            Evidence[]
+  investigationNotes  InvestigationNote[]
+}
+
+model Evidence {
+  id              String        @id @default(cuid())
+  crimeReportId   String?
+  offenseId       String?
+  evidenceType    EvidenceType
+  description     String?
+  fileUrl         String?
+  fileHash        String?
+  collectedById   String?
+  collectedAt     DateTime      @default(now())
+  chainOfCustody  String?
+
+  // Relations
+  crimeReport     CrimeReport?  @relation(fields: [crimeReportId], references: [id], onDelete: Cascade)
+  offense         Offense?      @relation(fields: [offenseId], references: [id], onDelete: Cascade)
+  collectedBy     User?         @relation("CollectedBy", fields: [collectedById], references: [id])
+}
+
+model InvestigationNote {
+  id              String      @id @default(cuid())
+  crimeReportId   String?
+  offenseId       String?
+  noteText        String
+  noteType        NoteType    @default(General)
+  createdById     String
+  createdAt       DateTime    @default(now())
+
+  // Relations
+  crimeReport     CrimeReport? @relation(fields: [crimeReportId], references: [id], onDelete: Cascade)
+  offense         Offense?     @relation(fields: [offenseId], references: [id], onDelete: Cascade)
+  createdBy       User         @relation("NoteCreatedBy", fields: [createdById], references: [id])
+}
+
+model AuditLog {
+  id          String    @id @default(cuid())
+  userId      String?
+  action      String
+  tableName   String?
+  recordId    String?
+  oldValues   Json?
+  newValues   Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime  @default(now())
+
+  // Relations
+  user        User?     @relation("UserAudit", fields: [userId], references: [id])
+}
+
+enum Role {
+  admin
+  officer
+  investigator
+  analyst
+}
+
+enum Gender {
+  Male
+  Female
+  Other
+}
+
+enum Severity {
+  Low
+  Medium
+  High
+  Critical
+}
+
+enum OffenseStatus {
+  UnderInvestigation
+  Charged
+  Convicted
+  Acquitted
+  Dismissed
+}
+
+enum Priority {
+  Low
+  Medium
+  High
+  Emergency
+}
+
+enum ReportStatus {
+  Reported
+  UnderInvestigation
+  Resolved
+  Closed
+}
+
+enum EvidenceType {
+  Photo
+  Video
+  Document
+  Physical
+  Digital
+  Other
+}
+
+enum NoteType {
+  General
+  Interview
+  Evidence
+  FollowUp
+  Court
+}

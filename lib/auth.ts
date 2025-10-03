@@ -1,5 +1,7 @@
 import type { NextAuthOptions } from "next-auth"
 import CredentialsProvider from "next-auth/providers/credentials"
+import { compare } from "bcrypt"
+import { prisma } from "./prisma"
 
 export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET ?? "development-secret",
@@ -11,16 +13,37 @@ export const authOptions: NextAuthOptions = {
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        // In a real application, validate against your database
-        // For demo purposes, using hardcoded credentials
-        if (credentials?.email === "officer@police.gov.gh" && credentials?.password === "password123") {
-          return {
-            id: "1",
-            email: "officer@police.gov.gh",
-            name: "Police Officer",
-          }
+        if (!credentials?.email || !credentials?.password) {
+          return null
         }
-        return null
+
+        try {
+          const user = await prisma.user.findUnique({
+            where: {
+              email: credentials.email,
+            },
+          })
+
+          if (!user || !user.isActive) {
+            return null
+          }
+
+          const passwordValid = await compare(credentials.password, user.passwordHash)
+
+          if (!passwordValid) {
+            return null
+          }
+
+          return {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            role: user.role,
+          }
+        } catch (error) {
+          console.error("Authentication error:", error)
+          return null
+        }
       },
     }),
   ],

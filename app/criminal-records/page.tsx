@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -8,75 +8,46 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Search, Plus, Filter, Eye, Edit, Trash2, Calendar, MapPin } from "lucide-react"
+import { Search, Plus, Filter, Eye, Edit, Trash2, Calendar, MapPin, Loader2 } from "lucide-react"
 import { AddCriminalRecordModal } from "@/components/modals/add-criminal-record-modal"
 import { ViewCriminalRecordModal } from "@/components/modals/view-criminal-record-modal"
+import { apiClient, CriminalRecord } from "@/lib/api-client"
 
 export default function CriminalRecordsPage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [showAddModal, setShowAddModal] = useState(false)
   const [showViewModal, setShowViewModal] = useState(false)
-  const [selectedRecord, setSelectedRecord] = useState<any>(null)
-
-  // Mock criminal records data
-  const criminalRecords = [
-    {
-      id: "CR001",
-      name: "John Doe",
-      offense: "Armed Robbery",
-      dateOfCrime: "2024-01-15",
-      gender: "Male",
-      status: "Convicted",
-      location: "Accra Central",
-      age: 28,
-      sentence: "5 years imprisonment",
-    },
-    {
-      id: "CR002",
-      name: "Jane Smith",
-      offense: "Fraud",
-      dateOfCrime: "2024-01-10",
-      gender: "Female",
-      status: "Under Investigation",
-      location: "Kumasi",
-      age: 34,
-      sentence: null,
-    },
-    {
-      id: "CR003",
-      name: "Michael Johnson",
-      offense: "Assault",
-      dateOfCrime: "2024-01-08",
-      gender: "Male",
-      status: "Pending",
-      location: "Tamale",
-      age: 25,
-      sentence: null,
-    },
-    {
-      id: "CR004",
-      name: "Sarah Wilson",
-      offense: "Drug Trafficking",
-      dateOfCrime: "2024-01-05",
-      gender: "Female",
-      status: "Convicted",
-      location: "Takoradi",
-      age: 31,
-      sentence: "10 years imprisonment",
-    },
-    {
-      id: "CR005",
-      name: "Robert Brown",
-      offense: "Burglary",
-      dateOfCrime: "2024-01-03",
-      gender: "Male",
-      status: "Under Investigation",
-      location: "Cape Coast",
-      age: 29,
-      sentence: null,
-    },
-  ]
+  const [selectedRecord, setSelectedRecord] = useState<CriminalRecord | null>(null)
+  const [criminalRecords, setCriminalRecords] = useState<CriminalRecord[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  
+  useEffect(() => {
+    const fetchCriminalRecords = async () => {
+      setIsLoading(true)
+      setError(null)
+      try {
+        const response = await apiClient.getCriminalRecords({
+          page,
+          limit: 10,
+          search: searchTerm || undefined
+        })
+        setCriminalRecords(response.data)
+        setTotalPages(response.pagination.totalPages)
+      } catch (err) {
+        console.error("Failed to fetch criminal records:", err)
+        setError("Failed to load criminal records. Please try again.")
+        setCriminalRecords([])
+      } finally {
+        setIsLoading(false)
+      }
+    }
+    
+    fetchCriminalRecords()
+  }, [page, searchTerm])
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -92,17 +63,38 @@ export default function CriminalRecordsPage() {
   }
 
   const filteredRecords = criminalRecords.filter((record) => {
-    const matchesSearch =
-      record.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      record.offense.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      record.id.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesStatus = statusFilter === "all" || record.status === statusFilter
-    return matchesSearch && matchesStatus
+    // Status filtering is done client-side since we already have the data
+    const matchesStatus = statusFilter === "all" || 
+      record.offenses.some(offense => offense.status === statusFilter)
+    return matchesStatus
   })
 
-  const handleViewRecord = (record: any) => {
-    setSelectedRecord(record)
-    setShowViewModal(true)
+  const handleViewRecord = async (record: CriminalRecord) => {
+    try {
+      // Fetch the full record details
+      const fullRecord = await apiClient.getCriminalRecord(record.id)
+      setSelectedRecord(fullRecord)
+      setShowViewModal(true)
+    } catch (err) {
+      console.error("Failed to fetch record details:", err)
+    }
+  }
+  
+  const handleDeleteRecord = async (id: string) => {
+    if (confirm("Are you sure you want to delete this record? This action cannot be undone.")) {
+      try {
+        await apiClient.deleteCriminalRecord(id)
+        // Refresh the records
+        const response = await apiClient.getCriminalRecords({
+          page,
+          limit: 10,
+          search: searchTerm || undefined
+        })
+        setCriminalRecords(response.data)
+      } catch (err) {
+        console.error("Failed to delete record:", err)
+      }
+    }
   }
 
   return (
@@ -158,63 +150,107 @@ export default function CriminalRecordsPage() {
         <Card>
           <CardHeader>
             <CardTitle>Criminal Records Database</CardTitle>
-            <CardDescription>{filteredRecords.length} records found</CardDescription>
+            <CardDescription>
+              {isLoading ? "Loading records..." : `${filteredRecords.length} records found`}
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Record ID</TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Offense</TableHead>
-                    <TableHead>Date of Crime</TableHead>
-                    <TableHead>Gender</TableHead>
-                    <TableHead>Location</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredRecords.map((record) => (
-                    <TableRow key={record.id}>
-                      <TableCell className="font-mono">{record.id}</TableCell>
-                      <TableCell className="font-medium">{record.name}</TableCell>
-                      <TableCell>{record.offense}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          <Calendar className="h-4 w-4 text-gray-400" />
-                          {record.dateOfCrime}
-                        </div>
-                      </TableCell>
-                      <TableCell>{record.gender}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          <MapPin className="h-4 w-4 text-gray-400" />
-                          {record.location}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge className={getStatusColor(record.status)}>{record.status}</Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Button variant="ghost" size="sm" onClick={() => handleViewRecord(record)}>
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                          <Button variant="ghost" size="sm">
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700">
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
+            {isLoading ? (
+              <div className="flex justify-center items-center py-8">
+                <Loader2 className="h-8 w-8 animate-spin text-gray-500" />
+              </div>
+            ) : error ? (
+              <div className="text-center py-8 text-red-500">{error}</div>
+            ) : filteredRecords.length === 0 ? (
+              <div className="text-center py-8 text-gray-500">
+                No criminal records found. Try adjusting your search criteria.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Record ID</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Offense</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Gender</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Actions</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredRecords.map((record) => (
+                      <TableRow key={record.id}>
+                        <TableCell className="font-mono">{record.recordId}</TableCell>
+                        <TableCell className="font-medium">{record.firstName} {record.lastName}</TableCell>
+                        <TableCell>
+                          {record.offenses.length > 0 ? record.offenses[0].offenseType : "N/A"}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <Calendar className="h-4 w-4 text-gray-400" />
+                            {record.offenses.length > 0 ? 
+                              new Date(record.offenses[0].offenseDate).toLocaleDateString() : "N/A"}
+                          </div>
+                        </TableCell>
+                        <TableCell>{record.gender}</TableCell>
+                        <TableCell>
+                          {record.offenses.length > 0 && (
+                            <Badge className={getStatusColor(record.offenses[0].status)}>
+                              {record.offenses[0].status}
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Button variant="ghost" size="sm" onClick={() => handleViewRecord(record)}>
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="sm">
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="text-red-600 hover:text-red-700"
+                              onClick={() => handleDeleteRecord(record.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                
+                {/* Pagination */}
+                <div className="flex justify-between items-center mt-4">
+                  <div className="text-sm text-gray-500">
+                    Page {page} of {totalPages}
+                  </div>
+                  <div className="flex gap-2">
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={() => setPage(p => Math.max(1, p - 1))}
+                      disabled={page <= 1}
+                    >
+                      Previous
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={() => setPage(p => p + 1)}
+                      disabled={page >= totalPages}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
